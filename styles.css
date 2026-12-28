@@ -15,3 +15,20 @@
 .login-card h2{font-size:1.65rem;margin-bottom:9px}.login-card>p{margin-bottom:24px}.login-card .login-note{border-top:1px solid var(--border);padding-top:20px;margin:24px 0 0;line-height:1.55}.login-card .notice{margin:13px 0}
 .cloud-tools{margin-top:auto;padding:14px 5px 10px;border-top:1px solid var(--border)}.cloud-account{min-width:0;margin:0 4px 8px}.cloud-account strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem}.cloud-indicator{display:block;margin-top:3px;color:var(--muted);font-size:.73rem;overflow-wrap:anywhere}.cloud-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}.cloud-actions .button[hidden]{display:none}.sidebar-footer{margin-top:0}.sidebar-footer #cloud-status{display:none}.sidebar-footer:has(#cloud-status){display:none}
 @media(max-width:730px){.login-shell{grid-template-columns:1fr;min-height:100vh}.login-intro{padding:25px;gap:26px}.login-intro h1{font-size:2rem}.login-intro p{margin-top:10px;font-size:.9rem}.login-bullets{display:none}.login-side{padding:20px 15px 30px;align-items:start}.login-card{padding:23px}.cloud-tools{margin:0;padding:8px 0 0;display:flex;align-items:center;justify-content:space-between;gap:5px}.cloud-account{margin:0;min-width:0;flex:1}.cloud-actions .button{font-size:.73rem;min-height:30px;padding:5px 8px}}
+
+/* Exercise materials and totals */
+.summary{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.exercise-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.exercise-group-title{margin:22px 0 10px;font-size:1rem;color:var(--muted)}
+.exercise-counts,.exercise-result,.attempt-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.82rem}
+.exercise-counts{margin-top:9px}
+.exercise-result{padding:12px 0;color:var(--muted);margin-bottom:10px}
+.exercise-file{margin:8px 0;border:1px solid var(--border);border-radius:9px;padding:9px;min-width:0}
+.exercise-file .grow{overflow-wrap:anywhere}
+.exercise-divider{border-top:1px solid var(--border);padding-top:14px;margin-top:16px}
+.exercise-details{margin-top:10px;padding:10px 0}.exercise-details summary{cursor:pointer;font-weight:650;color:var(--primary)}
+.attempt-row{padding:8px 0;border-bottom:1px solid var(--border)}
+.topic-exercises{margin-top:5px}
+.exercise-observation{white-space:pre-wrap;margin-bottom:12px}
+.check-label{display:flex;gap:8px;align-items:center}
+@media(max-width:600px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.exercise-file{flex-wrap:wrap}.exercise-file .row-actions{flex-wrap:wrap}.exercise-totals{gap:8px}.filterline{flex-wrap:wrap}}

@@ -17,6 +17,8 @@ function checkedDate(s,optional=false){if(optional&&!s)return "";if(typeof s!=="
 const checkedNumber=(v,max=Number.MAX_SAFE_INTEGER)=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<0||n>max)throw Error("Quantidade inválida no banco de dados.");return n};
 function checkedArray(v){if(!Array.isArray(v))throw Error("Estrutura de registros inválida.");return v}
 function safeStoredLink(s){if(!s)return "";try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)?u.href:""}catch{return ""}}
+function checkedPenalty(v){const p=Number(v);if(!Number.isFinite(p)||p<0||p>10)throw Error("Penalidade inválida.");return p}
+function normalizeExerciseFile(x,cid){const path=String(x.path||"");const parts=path.split("/");if(parts.length!==3||!idPattern.test(parts[0])||parts[1]!==cid||!/^[-a-zA-Z0-9]+\.pdf$/.test(parts[2])||(cloud.user&&parts[0]!==cloud.user.id))throw Error("Arquivo de exercício inválido.");return {id:checkedId(x.id),name:textValue(x.name,500),size:checkedNumber(x.size,50000000),path,kind:x.kind==="answer"?"answer":"exercise"}}
 function normalizeState(st){
  if(!st||!Array.isArray(st.contests))throw Error("Os dados armazenados têm um formato inválido.");
  return {contests:st.contests.map(c=>{
@@ -25,7 +27,7 @@ function normalizeState(st){
   return {id:checkedId(c.id),name:textValue(c.name,160),cargo:textValue(c.cargo,160),banca:textValue(c.banca,100),date:checkedDate(c.date,true),color:color(c.color),link:safeStoredLink(c.link),registration:textValue(c.registration,300),pdf,
    subjects:checkedArray(c.subjects).map(s=>({id:checkedId(s.id),name:textValue(s.name,160),weight:textValue(s.weight,30),topics:checkedArray(s.topics).map(t=>({id:checkedId(t.id),name:textValue(t.name),theory:!!t.theory,exercise:!!t.exercise,review:!!t.review}))})),
    sessions:checkedArray(c.sessions).map(s=>({id:checkedId(s.id),subjectId:checkedId(s.subjectId),topic:textValue(s.topic,300),date:checkedDate(s.date),time:/^\d{2}:\d{2}$/.test(s.time||"")?s.time:"",kind:["theory","exercise","review"].includes(s.kind)?s.kind:"theory",minutes:checkedNumber(s.minutes,60059),actual:s.actual==null?null:checkedNumber(s.actual,60059),done:!!s.done})),
-   lists:checkedArray(c.lists).map(l=>({id:checkedId(l.id),name:textValue(l.name,180),subjectId:checkedId(l.subjectId),topic:textValue(l.topic,300),date:checkedDate(l.date),a:checkedNumber(l.a),e:checkedNumber(l.e),b:checkedNumber(l.b),errors:checkedArray(l.errors).map(e=>({id:checkedId(e.id),subjectId:checkedId(e.subjectId),topic:textValue(e.topic,300),reason:textValue(e.reason),description:textValue(e.description)}))})),
+   lists:checkedArray(c.lists).map(l=>({id:checkedId(l.id),name:textValue(l.name,180),subjectId:checkedId(l.subjectId),topic:textValue(l.topic,300),date:checkedDate(l.date),a:checkedNumber(l.a),e:checkedNumber(l.e),b:checkedNumber(l.b),topicId:l.topicId?checkedId(l.topicId):"",status:["pending","progress","done"].includes(l.status)?l.status:((+l.a||+l.e||+l.b)?"done":"pending"),total:l.total==null?null:checkedNumber(l.total),penalty:l.penalty==null?0:checkedPenalty(l.penalty),notes:textValue(l.notes),links:checkedArray(l.links??[]).map(x=>({id:checkedId(x.id),name:textValue(x.name,500),url:safeStoredLink(x.url),kind:x.kind==="answer"?"answer":"exercise"})),attachments:checkedArray(l.attachments??[]).map(x=>normalizeExerciseFile(x,c.id)),attempts:checkedArray(l.attempts??[]).map(x=>({id:checkedId(x.id),date:checkedDate(x.date),a:checkedNumber(x.a),e:checkedNumber(x.e),b:checkedNumber(x.b)})),errors:checkedArray(l.errors).map(e=>({id:checkedId(e.id),subjectId:checkedId(e.subjectId),topic:textValue(e.topic,300),reason:textValue(e.reason),description:textValue(e.description),question:textValue(e.question,80),category:textValue(e.category,100),redone:!!e.redone}))})),
    logs:checkedArray(c.logs).map(r=>({id:checkedId(r.id),subjectId:checkedId(r.subjectId),date:checkedDate(r.date),minutes:checkedNumber(r.minutes,60059)}))
   }
  })};
@@ -123,7 +125,7 @@ function queueCloudSave(){
  clearTimeout(cloud.timer);cloud.timer=setTimeout(flushCloud,250);
  return true;
 }
-function pathSet(st){return new Set(st.contests.map(c=>c.pdf?.path).filter(Boolean))}
+function pathSet(st){return new Set(st.contests.flatMap(c=>[c.pdf?.path,...c.lists.flatMap(l=>(l.attachments||[]).map(x=>x.path))]).filter(Boolean))}
 async function removeRetiredPdfs(oldState,newState){
  const keep=pathSet(newState);const currentPaths=pathSet(data);const gone=[...pathSet(oldState)].filter(p=>!keep.has(p)&&!currentPaths.has(p));
  if(!gone.length)return;
@@ -198,4 +200,14 @@ async function attachPdf(c,f){
 async function getCloudPdf(pdf){
  if(!pdf?.path||!cloud.user||!pdf.path.startsWith(cloud.user.id+"/"))throw Error("O arquivo não está disponível para esta conta.");
  const r=await cloud.client.storage.from(PDF_BUCKET).download(pdf.path);if(r.error)throw Error(cloudError(r.error));return r.data
+}
+
+async function uploadExercisePdf(c,f,kind){
+ if(!f||!f.size||f.size>50000000)throw Error("Selecione um PDF de até 50 MB.");
+ if(!f.name.toLowerCase().endsWith(".pdf")&&f.type!=="application/pdf")throw Error("Selecione um PDF.");
+ const head=new Uint8Array(await f.slice(0,5).arrayBuffer());if(String.fromCharCode(...head)!=="%PDF-")throw Error("O arquivo não parece ser um PDF válido.");
+ if(!cloud.user||!cloud.ready)throw Error("Entre na conta para anexar arquivos.");
+ const id=uid(),path=cloud.user.id+"/"+checkedId(c.id)+"/"+id+".pdf";
+ const r=await cloud.client.storage.from(PDF_BUCKET).upload(path,f,{contentType:"application/pdf",upsert:false,cacheControl:"3600"});if(r.error)throw Error(cloudError(r.error));
+ return {id,path,name:f.name.slice(0,500),size:f.size,kind};
 }
